@@ -168,7 +168,23 @@ class TelegramUploader:
                     disable_notification=True,
                 )
         else:
-            self._sent_msg = self._listener.message
+            try:
+                self._sent_msg = await TgClient.bot.send_message(
+                    chat_id=self._listener.user_id,
+                    text=".",
+                    disable_notification=True,
+                    reply_to_message_id=(
+                        self._listener.pm_msg.id if self._listener.pm_msg else None
+                    ),
+                )
+                self._bot_pm = False
+                self._is_private = True
+            except Exception as e:
+                await self._listener.on_upload_error(
+                    f"Cannot upload: Bot PM unavailable. Error: {e}"
+                )
+                return False
+
         return True
 
     async def _prepare_file(self, pre_file_, dirpath):
@@ -231,7 +247,7 @@ class TelegramUploader:
                 cap_mono,
             )
 
-        if len(file_) > 64:
+        if len(file_) > 255:
             if is_archive(file_):
                 name = get_base_name(file_)
                 ext = file_.split(name, 1)[1]
@@ -246,7 +262,7 @@ class TelegramUploader:
                 ext = ""
             if self._lsuffix:
                 ext = f"{self._lsuffix}{ext}"
-            name = name[: 64 - len(ext)]
+            name = name[: 255 - len(ext)]
             file_ = f"{name}{ext}"
         elif self._lsuffix:
             name, ext = ospath.splitext(file_)
